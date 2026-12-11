@@ -10,12 +10,18 @@ import {
   torDescription,
 } from './manifest/i18n'
 import { sdk } from './sdk'
+import { activeIndexer } from './utils'
 
 const bitcoinNode = (effects: T.Effects) =>
   storeJson.read((s) => s.bitcoinNode).const(effects)
 
-const indexer = (effects: T.Effects) =>
-  storeJson.read((s) => s.indexer).const(effects)
+/** The indexer package Dojo reads from, after the network has had its say. */
+const indexer = async (effects: T.Effects) => {
+  const store = await storeJson
+    .read((s) => ({ bitcoinNode: s.bitcoinNode, indexer: s.indexer }))
+    .const(effects)
+  return store ? activeIndexer(store.bitcoinNode, store.indexer) : 'fulcrum'
+}
 
 /** Dojo reads raw transactions over RPC and subscribes to blocks over ZeroMQ,
  * neither of which a pruned or unindexed node can serve. */
@@ -98,7 +104,20 @@ const fulcrum = sdk.Dependency.optional('fulcrum', {
   versionRange: '>=2.1.1:10',
   kind: 'running',
   healthChecks: ['primary'],
-  enabled: async ({ effects }) => (await indexer(effects)) !== 'electrs',
+  enabled: async ({ effects }) => (await indexer(effects)) === 'fulcrum',
+})
+
+const fulcrumTestnet = sdk.Dependency.optional('fulcrum-testnet', {
+  description: indexerDescription,
+  metadata: {
+    title: 'Fulcrum (testnet4)',
+    icon: 'https://raw.githubusercontent.com/remcoros/fulcrum-startos/refs/heads/testnet4/icon.png',
+  },
+  versionRange: '>=2.1.3:0',
+  kind: 'running',
+  healthChecks: ['primary'],
+  enabled: async ({ effects }) =>
+    (await indexer(effects)) === 'fulcrum-testnet',
 })
 
 const electrs = sdk.Dependency.optional('electrs', {
@@ -118,4 +137,5 @@ export const dependencies = sdk.Dependencies.of()
   .addDependency(bitcoind)
   .addDependency(bitcoindTestnet)
   .addDependency(fulcrum)
+  .addDependency(fulcrumTestnet)
   .addDependency(electrs)

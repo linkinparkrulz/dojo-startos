@@ -87,19 +87,24 @@ Two models: one the package owns, and one the container writes for the package t
 
 Dojo's own configuration is not modelled. Everything the package needs to set is passed as environment under `S9_`-prefixed names, and a config script inside the container maps those onto the names Dojo actually reads. **That indirection is load-bearing**: the script sources upstream's own defaults, which would overwrite anything set directly under the upstream names.
 
+**Only the backend and the health checks get the whole set.** The secrets — Dojo's three keys, the MariaDB password, and the Bitcoin RPC cookie the config script reads — stay out of the other daemons' environments: MariaDB gets the network and its own password, which its entrypoint unsets before the server starts; nginx gets the network; and Soroban, a network-facing process under its own user, is started with an allowlist of only the variables its launcher reads.
+
 ## Dependencies
 
-Five declared, and which are actually required depends on two selections.
+Six declared, and which are actually required depends on two selections.
 
 | Dependency       | Role                                   |
 | ---------------- | -------------------------------------- |
 | Tor              | **Always required**, `kind: 'running'` |
 | Bitcoin          | Required when mainnet is selected      |
 | Bitcoin testnet4 | Required when testnet is selected      |
-| Fulcrum          | Required when selected as the indexer  |
-| Electrs          | Required when selected as the indexer  |
+| Fulcrum          | Required on mainnet when selected      |
+| Electrs          | Required on mainnet when selected      |
+| Fulcrum testnet4 | Required when testnet is selected      |
 
 Exactly one Bitcoin node and one indexer are required at a time; `startos/dependencies.ts` declares them optional, each enabled by the user's selection.
+
+**On testnet4 the indexer is always Fulcrum (testnet4).** An indexer serves one chain, and it is the only testnet4 one, so the stored indexer selection applies to mainnet only; `activeIndexer` in `startos/utils.ts` resolves which package Dojo actually reads from, and both the dependency declarations and the Electrum address follow it.
 
 **Bitcoin needs three settings, and the package raises a recurring task for them.** Dojo reads raw transactions over RPC and subscribes to blocks over ZeroMQ, and a pruned or unindexed node can serve neither. The task is declared to recur rather than fire once, so turning any of them back off brings it back.
 
@@ -144,15 +149,15 @@ Four actions, in two groups.
 
 Chooses mainnet Bitcoin or testnet4. Run it once, before pairing anything.
 
-- **What it changes:** the selection in the store — and with it the declared dependency, the mounted cookie, the RPC and ZeroMQ addresses, and which node the autoconfig task targets.
+- **What it changes:** the selection in the store — and with it the declared dependency, the mounted cookie, the RPC and ZeroMQ addresses, which node the autoconfig task targets, and the indexer (testnet4 always uses Fulcrum (testnet4)).
 - **Cost:** the service restarts and reconnects.
 - **Repeat safety:** idempotent, but **switching networks is not a migration** — Dojo's database is keyed to one chain, and moving it invalidates the imported history.
 
 ### Select Indexer — Configuration
 
-Chooses Fulcrum or Electrs.
+Chooses Fulcrum or Electrs for mainnet. On testnet4 Dojo reads from Fulcrum (testnet4) whatever this says.
 
-- **What it changes:** the selection in the store, the declared dependency, and the address Dojo reads from.
+- **What it changes:** the selection in the store and, on mainnet, the declared dependency and the address Dojo reads from.
 - **Cost:** the service restarts.
 - **Repeat safety:** idempotent. Both serve the same protocol, so switching is a genuine swap rather than a migration.
 
@@ -276,8 +281,9 @@ dependencies:
   - tor # always required, kind: running
   - bitcoind # required on mainnet; Knots flavors excluded
   - bitcoind-testnet # required on testnet4
-  - fulcrum # required when selected
-  - electrs # required when selected
+  - fulcrum # required on mainnet when selected
+  - electrs # required on mainnet when selected
+  - fulcrum-testnet # required on testnet4
 interfaces: # both on port 9000, split by path
   ui: { type: ui, port: 9000, path: /admin/ }
   api: { type: api, port: 9000, path: /v2/ }

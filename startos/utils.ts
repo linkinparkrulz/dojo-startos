@@ -25,6 +25,10 @@ import {
   electrumPort as fulcrumPort,
   mainHostId as fulcrumHostId,
 } from 'fulcrum-startos/startos/utils'
+import {
+  electrumPort as fulcrumTestnetPort,
+  mainHostId as fulcrumTestnetHostId,
+} from 'fulcrum-testnet-startos/startos/utils'
 import { sdk } from './sdk'
 
 /** nginx — the only port reachable from outside the container. */
@@ -77,13 +81,31 @@ export const bitcoinNodes = {
 
 export type BitcoinNode = keyof typeof bitcoinNodes
 
-/** Each supported indexer's host id and internal (plaintext) Electrum port. */
+/**
+ * Each supported indexer's host id and internal (plaintext) Electrum port,
+ * keyed by package id, which is also the dependency id in dependencies.ts.
+ */
 export const indexers = {
   fulcrum: { hostId: fulcrumHostId, internalPort: fulcrumPort },
   electrs: { hostId: electrsHostId, internalPort: electrsPort },
+  'fulcrum-testnet': {
+    hostId: fulcrumTestnetHostId,
+    internalPort: fulcrumTestnetPort,
+  },
 } as const
 
 export type Indexer = keyof typeof indexers
+
+/**
+ * The indexer package Dojo actually reads from. The stored selection only
+ * chooses between the mainnet indexers: an indexer serves one chain, and
+ * Fulcrum (testnet4) is the only testnet4 one, so testnet4 always uses it.
+ */
+export const activeIndexer = (
+  bitcoinNode: BitcoinNode,
+  selected: 'fulcrum' | 'electrs',
+): Indexer =>
+  bitcoinNode === 'bitcoind-testnet' ? 'fulcrum-testnet' : selected
 
 /**
  * The selected Bitcoin node's RPC and ZMQ endpoints over the LXC bridge,

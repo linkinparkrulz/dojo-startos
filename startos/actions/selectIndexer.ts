@@ -20,7 +20,7 @@ export const selectIndexerAction = sdk.Action.withInput(
     indexer: Value.select({
       name: i18n('Indexer'),
       description: i18n(
-        'Where Dojo looks up address history. The indexer you pick must be installed.\n- Fulcrum: reads from the Fulcrum service.\n- Electrs: reads from the Electrs service.',
+        'Where Dojo looks up address history on mainnet. The indexer you pick must be installed.\n- Fulcrum: reads from the Fulcrum service.\n- Electrs: reads from the Electrs service.\nOn testnet4, Dojo always reads from the Fulcrum (testnet4) service.',
       ),
       values: {
         fulcrum: i18n('Fulcrum'),

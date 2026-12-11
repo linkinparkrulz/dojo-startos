@@ -81,5 +81,8 @@ for f in /docker-entrypoint-initdb.d/*; do
 	echo
 done
 
-# Start mysql
+# Start mysql. `set -a` exported the passwords above, the root one included on
+# a first start; the server has them in its grant tables and needs neither in
+# its environment.
+unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD S9_MYSQL_PASSWORD
 exec /usr/bin/mysqld_safe --user=mysql --datadir='/var/lib/mysql' --bind-address=127.0.0.1

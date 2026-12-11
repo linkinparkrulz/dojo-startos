@@ -7,6 +7,7 @@ import { i18n } from './i18n'
 import { manifest } from './manifest'
 import { sdk } from './sdk'
 import {
+  activeIndexer,
   assetsDir,
   bitcoinDir,
   bitcoinNodes,
@@ -86,7 +87,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       'Bitcoin is not reachable yet — check that it is installed with ZeroMQ enabled',
     )
   }
-  const indexer = await getIndexerBridge(effects, store.indexer)
+  const indexer = await getIndexerBridge(
+    effects,
+    activeIndexer(store.bitcoinNode, store.indexer),
+  )
   if (!indexer) throw new Error('The indexer is not reachable yet')
 
   const rpc = splitAddress(bitcoin.rpc)
@@ -178,6 +182,17 @@ export const main = sdk.setupMain(async ({ effects }) => {
     S9_PANDOTX_RETRIES: String(store.pandotxRetries),
   }
 
+  // Only the backend and the health checks need the whole set. Every other
+  // daemon gets just what its entrypoint reads, so Dojo's keys, the database
+  // password and (via config.env) the Bitcoin RPC cookie stay out of their
+  // environments.
+  const networkEnv = { S9_BITCOIN_NETWORK: env.S9_BITCOIN_NETWORK }
+  const dbEnv = { ...networkEnv, S9_MYSQL_PASSWORD: env.S9_MYSQL_PASSWORD }
+  const sorobanEnv = {
+    ...networkEnv,
+    S9_SOROBAN_ANNOUNCE: env.S9_SOROBAN_ANNOUNCE,
+  }
+
   return sdk.Daemons.of(effects)
     .addHealthCheck('tor-address', {
       ready: {
@@ -218,7 +233,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
     .addDaemon('mariadb', {
       subcontainer: sub,
-      exec: { command: ['bash', `${assetsDir}/db-entrypoint.sh`], env },
+      exec: { command: ['bash', `${assetsDir}/db-entrypoint.sh`], env: dbEnv },
       ready: {
         display: i18n('Database'),
         gracePeriod: 120_000,
@@ -235,7 +250,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
     .addDaemon('soroban', {
       subcontainer: sub,
-      exec: { command: ['bash', `${assetsDir}/soroban-entrypoint.sh`], env },
+      exec: {
+        command: ['bash', `${assetsDir}/soroban-entrypoint.sh`],
+        env: sorobanEnv,
+      },
       ready: {
         display: i18n('Soroban'),
         fn: () =>
@@ -268,7 +286,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
     .addDaemon('frontend', {
       subcontainer: sub,
-      exec: { command: ['bash', `${assetsDir}/frontend-entrypoint.sh`], env },
+      exec: {
+        command: ['bash', `${assetsDir}/frontend-entrypoint.sh`],
+        env: networkEnv,
+      },
       ready: {
         display: i18n('Web Server'),
         gracePeriod: 120_000,

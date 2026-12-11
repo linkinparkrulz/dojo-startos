@@ -26,7 +26,7 @@ never have to invent them, and they do not change when Dojo restarts.
    it; the values are filled in for you. Dojo does not work with Bitcoin Knots; if that is what you
    run, StartOS will show the Bitcoin dependency as unsatisfied.
 3. **Install an indexer** — Fulcrum or Electrs. Dojo uses Fulcrum unless you run **Select Indexer**
-   and choose Electrs.
+   and choose Electrs. On testnet4, install Fulcrum (testnet4) instead; Dojo always uses it there.
 4. **Start Dojo.** The first start builds its database, so give it a few minutes.
 5. **Wait for Sync Progress to turn green.** Dojo imports from your indexer and follows your node
    from there. A fresh Bitcoin node or a fresh index has to finish first.

@@ -6,6 +6,7 @@
     "bitcoind-testnet4-startos": "github:remcoros/bitcoind-testnet4-startos#31.x-testnet4",
     "electrs-startos": "github:Start9Labs/electrs-startos#next",
     "fulcrum-startos": "github:Start9Labs/fulcrum-startos#next",
+    "fulcrum-testnet-startos": "github:remcoros/fulcrum-startos#testnet4",
     "tor-startos": "github:Start9Labs/tor-startos#next"
   },
   "overrides": {
